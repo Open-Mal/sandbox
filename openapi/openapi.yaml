@@ -1,0 +1,220 @@
+openapi: 3.0.3
+info:
+  title: OpenMal Sandbox API
+  version: 0.1.0
+  description: |
+    Sandbox control plane for design partners: synthetic institutions, PSUs,
+    fixture resets, and forced outcomes (authorize / fail / revoke) for Link + Verify tests.
+  contact:
+    name: OpenMal
+    url: https://github.com/Open-Mal/sandbox
+servers:
+  - url: https://sandbox.api.openmal.io/sandbox/v0
+tags:
+  - name: Institutions
+  - name: Psu
+  - name: Fixtures
+  - name: Health
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Liveness
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+
+  /institutions:
+    get:
+      tags: [Institutions]
+      operationId: listSandboxInstitutions
+      summary: List synthetic institutions
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SandboxInstitution"
+
+  /psu:
+    post:
+      tags: [Psu]
+      operationId: createSandboxPsu
+      summary: Create a synthetic PSU with accounts and transactions
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateSandboxPsuRequest"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxPsu"
+    get:
+      tags: [Psu]
+      operationId: listSandboxPsu
+      summary: List synthetic PSUs for tenant
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/SandboxPsu"
+
+  /psu/{psuId}:
+    get:
+      tags: [Psu]
+      operationId: getSandboxPsu
+      summary: Get synthetic PSU
+      security:
+        - ApiKeyAuth: []
+      parameters:
+        - name: psuId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SandboxPsu"
+
+  /fixtures/reset:
+    post:
+      tags: [Fixtures]
+      operationId: resetSandboxFixtures
+      summary: Reset tenant sandbox data to default fixtures
+      security:
+        - ApiKeyAuth: []
+      responses:
+        "204":
+          description: Reset
+
+  /fixtures/force-outcome:
+    post:
+      tags: [Fixtures]
+      operationId: forceLinkOutcome
+      summary: Force next Link/bank authorization outcome for a session
+      security:
+        - ApiKeyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [linkSessionId, outcome]
+              properties:
+                linkSessionId:
+                  type: string
+                  format: uuid
+                outcome:
+                  type: string
+                  enum: [Authorized, Failed, Cancelled]
+                psuId:
+                  type: string
+                  format: uuid
+      responses:
+        "200":
+          description: Armed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [armed]
+                properties:
+                  armed:
+                    type: boolean
+
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-OpenMal-Api-Key
+  schemas:
+    SandboxInstitution:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          example: sandbox-bank-ae-01
+        name:
+          type: string
+        jurisdiction:
+          type: string
+          enum: [AE_OPEN_FINANCE, CA_FDX, US_FDX]
+    CreateSandboxPsuRequest:
+      type: object
+      required: [displayName]
+      properties:
+        displayName:
+          type: string
+        institutionId:
+          type: string
+        locale:
+          type: string
+          default: en
+        seedProfile:
+          type: string
+          enum: [thin_file, salaried, sme_owner, high_inflow]
+          default: salaried
+    SandboxPsu:
+      type: object
+      required: [id, displayName, institutionId, accountIds]
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        institutionId:
+          type: string
+        accountIds:
+          type: array
+          items:
+            type: string
+        seedProfile:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
